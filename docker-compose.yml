@@ -1,0 +1,48 @@
+services:
+  # === Service 1: Ollama LLM Backend ===
+  ollama-server:
+    image: ollama/ollama:latest
+    container_name: ollama-server
+    restart: unless-stopped
+    ports:
+      - "11434:11434"  # 暴露 API 端口 (供除錯用，內部互連其實不需要)
+    volumes:
+      - ollama_data:/root/.ollama  # 持久化保存模型，重啟後不用重抓
+    # [GPU 加速設定] 如果你的 Server 有 NVIDIA 顯卡，請把下面註解解開
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    networks:
+      - llm-net
+
+  # === Service 2: Python Line Bot ===
+  linebot-app:
+    build: .
+    container_name: linebot-app
+    restart: unless-stopped
+    depends_on:
+      - ollama-server
+    ports:
+      - "5000:5000"  # Flask 預設 Port
+    environment:
+      # 設定 Ollama 的位址指向另一個容器 (Service Name)
+      - OLLAMA_HOST=http://ollama-server:11434
+      - LINE_CHANNEL_ACCESS_TOKEN=xDKQ2Vi+d/yMByzDsQlhW15Z3baVpQSVXdl21PjD1c4xPv62GUnwVNWeMDm9WeZZlaTarinEBFeRvZYO/6qJoR4csS7/cMLTdztGU7PFxwaKi8Wm1NMsI4dOg8nv2qyxNDF+YOG5jvDusPKqixYTEAdB04t89/1O/w1cDnyilFU=
+      - LINE_CHANNEL_SECRET=28c8c0b116f5bb595fe3611aeace493e
+      
+      # 模型設定
+      - FIREWALL_MODEL=llama3.2:1b
+      - TARGET_MODEL=qwen2.5:0.5b
+    networks:
+      - llm-net
+
+volumes:
+  ollama_data:
+
+networks:
+  llm-net:
+    driver: bridge
